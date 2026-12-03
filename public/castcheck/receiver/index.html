@@ -1,0 +1,294 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>castcheck receiver</title>
+  <!--
+    No Content-Security-Policy meta tag is present, and that is deliberate.
+    castcheck measures what the device engine allows, including eval and
+    new Function. A CSP would block dynamic code and falsify those results.
+    This page runs only inside a Cast receiver app that you register and
+    control; it is not a general web page.
+  -->
+  <style>
+    html, body { margin: 0; height: 100%; background: #0b1020; color: #cfe3ff;
+      font-family: system-ui, sans-serif; }
+    #stage { display: flex; align-items: center; justify-content: center;
+      height: 100%; font-size: 4vmin; letter-spacing: 0.1em; opacity: 0.6; }
+  </style>
+</head>
+<body>
+  <!-- There is no devtools on these targets, so nothing is logged to the
+       console. Everything observable leaves through report(). -->
+  <div id="stage">castcheck</div>
+
+  <!-- Silent looping audio. Cast evicts an idle session, which would kill a
+       suite mid-run. This keeps the session alive while the page lives. -->
+  <audio id="keepalive" src="/castcheck/media/silence.wav" loop></audio>
+
+  <!-- Cast Application Framework (receiver SDK). -->
+  <script src="//www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script>
+
+  <script>
+  (function () {
+    'use strict';
+
+    // ---- Configuration, with safe defaults until config.json loads --------
+    var DEFAULT_ENDPOINT = 'https://api.xondesk.com/ingest';
+    var NAMESPACE = 'urn:x-cast:castcheck.control';
+
+    var params = new URLSearchParams(location.search);
+
+    // ?ep= lets a self-hosted runner on the LAN redirect reports to itself.
+    var ENDPOINT = params.get('ep') || DEFAULT_ENDPOINT;
+
+    // State for the suite lifecycle.
+    var state = { running: false, cancelled: false, tests: [], results: [] };
+
+    // ---- report(): the only way anything leaves this device ---------------
+    // POST {eventId, name, payload, t} with keepalive so partial results land
+    // even when the device kills the session mid-suite. A 4 second
+    // AbortController stops a slow request from hanging forever.
+    function randomId() {
+      try {
+        if (window.crypto && crypto.randomUUID) { return crypto.randomUUID(); }
+      } catch (e) {}
+      return Date.now().toString(16) + '-' + Math.random().toString(16).slice(2);
+    }
+
+    function report(name, payload) {
+      var body = JSON.stringify({
+        eventId: randomId(),
+        name: name,
+        payload: payload,
+        t: Date.now()
+      });
+      var ctrl = new AbortController();
+      var timer = setTimeout(function () { ctrl.abort(); }, 4000);
+      try {
+        fetch(ENDPOINT, {
+          method: 'POST',
+          keepalive: true,
+          headers: { 'Content-Type': 'application/json' },
+          body: body,
+          signal: ctrl.signal
+        }).then(function () { clearTimeout(timer); },
+          function () { clearTimeout(timer); });
+      } catch (e) {
+        clearTimeout(timer);
+      }
+    }
+
+    // Test files call report() directly; expose it on window.
+    window.report = report;
+
+    // ---- Which test files to inject ---------------------------------------
+    // Precedence: ?tests= on the URL, then localStorage, then config.json.
+    // A new test means relaunch the receiver with new params. No need to
+    // re-register the Cast receiver app.
+    function parseList(value) {
+      if (!value) { return []; }
+      value = value.trim();
+      if (value.charAt(0) === '[') {
+        try { return JSON.parse(value); } catch (e) { return []; }
+      }
+      return value.split(',').map(function (s) { return s.trim(); })
+        .filter(function (s) { return s.length > 0; });
+    }
+
+    // ---- Suite lifecycle --------------------------------------------------
+    // For each test file: inject a <script>, with a 4 second load timeout.
+    // Skip on timeout. Then run the baseline check. Then report("done").
+    function injectScript(src) {
+      return new Promise(function (resolve) {
+        var done = false;
+        var s = document.createElement('script');
+        var timer = setTimeout(function () {
+          if (done) { return; }
+          done = true;
+          report('test:timeout', { src: src });
+          resolve({ src: src, status: 'timeout' });
+        }, 4000);
+        s.onload = function () {
+          if (done) { return; }
+          done = true;
+          clearTimeout(timer);
+          resolve({ src: src, status: 'loaded' });
+        };
+        s.onerror = function () {
+          if (done) { return; }
+          done = true;
+          clearTimeout(timer);
+          report('test:error', { src: src });
+          resolve({ src: src, status: 'error' });
+        };
+        s.src = src;
+        document.head.appendChild(s);
+      });
+    }
+
+    function codecMatrix() {
+      // isTypeSupported matrix. Define the codecs you care about here.
+      var types = [
+        'video/mp4; codecs="avc1.42E01E"',
+        'video/mp4; codecs="avc1.640028"',
+        'video/mp4; codecs="hev1.1.6.L93.B0"',
+        'video/webm; codecs="vp8"',
+        'video/webm; codecs="vp9"',
+        'video/webm; codecs="av01.0.05M.08"',
+        'audio/mp4; codecs="mp4a.40.2"',
+        'audio/webm; codecs="opus"'
+      ];
+      var has = (typeof MediaSource !== 'undefined') &&
+        typeof MediaSource.isTypeSupported === 'function';
+      var out = {};
+      for (var i = 0; i < types.length; i++) {
+        out[types[i]] = has ? MediaSource.isTypeSupported(types[i]) : null;
+      }
+      return out;
+    }
+
+    function baseline() {
+      // The Modernizr part: an inventory of what this engine provides.
+      return new Promise(function (resolve) {
+        var evalResult, newFunctionResult;
+
+        // Dynamic code execution is itself a capability we measure.
+        try { evalResult = { ok: eval('1 + 1') === 2 }; }
+        catch (e) { evalResult = { ok: false, error: String(e) }; }
+
+        try { newFunctionResult = { ok: (new Function('return 1')()) === 1 }; }
+        catch (e) { newFunctionResult = { ok: false, error: String(e) }; }
+
+        function finish(storage) {
+          report('baseline', {
+            ua: navigator.userAgent,
+            codecs: codecMatrix(),
+            storage: storage,
+            features: {
+              WebAssembly: typeof WebAssembly !== 'undefined',
+              SharedWorker: typeof SharedWorker !== 'undefined',
+              Proxy: typeof Proxy !== 'undefined',
+              IntersectionObserver: typeof IntersectionObserver !== 'undefined',
+              BroadcastChannel: typeof BroadcastChannel !== 'undefined'
+            },
+            eval: evalResult,
+            newFunction: newFunctionResult
+          });
+          resolve();
+        }
+
+        try {
+          if (navigator.storage && navigator.storage.estimate) {
+            navigator.storage.estimate().then(function (est) {
+              finish({ quota: est.quota, usage: est.usage });
+            }, function () { finish(null); });
+            return;
+          }
+        } catch (e) {}
+        finish(null);
+      });
+    }
+
+    function runSuite() {
+      if (state.running) { return; }
+      state.running = true;
+      state.cancelled = false;
+      state.results = [];
+      report('suite:start', { tests: state.tests });
+
+      var i = 0;
+      function next() {
+        if (state.cancelled || i >= state.tests.length) {
+          var afterTests = state.cancelled ? Promise.resolve() : baseline();
+          afterTests.then(function () {
+            report('done', { cancelled: state.cancelled, results: state.results });
+            state.running = false;
+          });
+          return;
+        }
+        var src = state.tests[i++];
+        injectScript(src).then(function (r) {
+          state.results.push(r);
+          next();
+        });
+      }
+      next();
+    }
+
+    // ---- window.exports: the commands the runner can dispatch -------------
+    window.exports = {
+      runSuite: function () { runSuite(); },
+      cancel: function () {
+        state.cancelled = true;
+        report('cancel', {});
+      },
+      status: function () {
+        report('status', {
+          running: state.running,
+          tests: state.tests,
+          results: state.results,
+          ua: navigator.userAgent
+        });
+      },
+      fire: function (payload) {
+        // A simple, always-present dispatch target.
+        report('fire', { payload: (payload === undefined ? null : payload),
+          t: Date.now() });
+      }
+    };
+
+    // ---- Dispatch a control message to a named entry on window.exports ----
+    function dispatch(msg) {
+      if (typeof msg === 'string') {
+        try { msg = JSON.parse(msg); } catch (e) { return; }
+      }
+      if (!msg || typeof msg.type !== 'string') { return; }
+      var fn = window.exports[msg.type];
+      if (typeof fn === 'function') {
+        try { fn.apply(window.exports, msg.args || []); }
+        catch (e) { report('error', { where: 'dispatch', type: msg.type,
+          error: String(e) }); }
+      } else {
+        report('error', { where: 'dispatch', type: msg.type,
+          error: 'no such command' });
+      }
+    }
+    window.dispatch = dispatch;
+
+    // ---- Boot order -------------------------------------------------------
+    // Arm the control listener FIRST, before anything else runs. The runner
+    // may send a command the instant the receiver app loads.
+    var context = cast.framework.CastReceiverContext.getInstance();
+    context.addCustomMessageListener(NAMESPACE, function (event) {
+      dispatch(event.data);
+    });
+
+    // Start the silent keepalive loop.
+    try { document.getElementById('keepalive').play(); } catch (e) {}
+
+    // Load config.json for the test list and the real endpoint, then start.
+    fetch('/castcheck/config.json', { cache: 'no-store' }).then(function (r) {
+      return r.json();
+    }).then(function (cfg) {
+      if (!params.get('ep') && cfg && cfg.endpoint) { ENDPOINT = cfg.endpoint; }
+      var fromUrl = parseList(params.get('tests'));
+      var fromStore = [];
+      try { fromStore = parseList(localStorage.getItem('castcheck.tests')); }
+      catch (e) {}
+      var fromCfg = (cfg && Array.isArray(cfg.tests)) ? cfg.tests : [];
+      state.tests = fromUrl.length ? fromUrl :
+        (fromStore.length ? fromStore : fromCfg);
+    }).catch(function () {
+      state.tests = parseList(params.get('tests'));
+    }).then(function () {
+      report('receiver:ready', { tests: state.tests, endpoint: ENDPOINT });
+    });
+
+    // Start the Cast receiver. The listener is already armed above.
+    context.start();
+  })();
+  </script>
+</body>
+</html>

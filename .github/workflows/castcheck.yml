@@ -1,0 +1,56 @@
+name: castcheck
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'public/castcheck/**'
+      - 'castcheck-ingest/**'
+      - '.github/workflows/castcheck.yml'
+  pull_request:
+    paths:
+      - 'public/castcheck/**'
+      - 'castcheck-ingest/**'
+      - '.github/workflows/castcheck.yml'
+  workflow_dispatch:
+
+jobs:
+  harness:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Start the ingest server
+        run: |
+          node castcheck-ingest/server/index.js &
+          echo $! > server.pid
+          for i in $(seq 1 20); do
+            curl -sf http://localhost:8080/castcheck/config.json >/dev/null && break
+            sleep 0.5
+          done
+
+      - name: Pages serve 200
+        run: |
+          set -e
+          for p in \
+            /castcheck/runner/ \
+            /castcheck/receiver/ \
+            /castcheck/config.json \
+            /castcheck/tests/dynamic-newfunction.js \
+            /castcheck/tests/canvas-readback.js \
+            /castcheck/media/tone440.wav \
+            /castcheck/media/silence.wav ; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' "http://localhost:8080$p")
+            echo "$code  $p"
+            test "$code" = "200"
+          done
+
+      - name: Ingest to events round-trip (simulated receiver)
+        run: node castcheck-ingest/demo/simulate-receiver.js http://localhost:8080
+
+      - name: Stop the server
+        if: always()
+        run: kill "$(cat server.pid)" || true

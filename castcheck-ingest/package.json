@@ -1,0 +1,13 @@
+{
+  "name": "castcheck-ingest",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Ingest service and self-host server for the castcheck harness (api.xondesk.com).",
+  "type": "module",
+  "license": "MIT",
+  "scripts": {
+    "start": "node server/index.js",
+    "demo": "node demo/simulate-receiver.js",
+    "media": "node tools/make-media.js"
+  }
+}

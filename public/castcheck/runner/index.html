@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>castcheck runner</title>
+  <style>
+    :root { color-scheme: dark; }
+    body { margin: 0; background: #0b1020; color: #cfe3ff;
+      font-family: system-ui, sans-serif; line-height: 1.5; }
+    header { padding: 1.2rem 1.5rem; border-bottom: 1px solid #1d2a4a; }
+    h1 { margin: 0; font-size: 1.3rem; letter-spacing: 0.04em; }
+    header p { margin: 0.3rem 0 0; opacity: 0.6; font-size: 0.9rem; }
+    main { display: grid; grid-template-columns: 320px 1fr; gap: 0;
+      min-height: calc(100vh - 86px); }
+    .panel { padding: 1.2rem 1.5rem; }
+    .panel.left { border-right: 1px solid #1d2a4a; }
+    google-cast-launcher { width: 32px; height: 32px; margin-bottom: 1rem;
+      --disconnected-color: #cfe3ff; --connected-color: #38bdf8; }
+    button { display: block; width: 100%; margin: 0.4rem 0; padding: 0.6rem;
+      background: #15213f; color: #cfe3ff; border: 1px solid #27406f;
+      border-radius: 8px; font-size: 0.95rem; cursor: pointer; }
+    button:hover { background: #1b2c52; }
+    button:disabled { opacity: 0.4; cursor: default; }
+    .status { font-size: 0.85rem; opacity: 0.8; margin: 0.6rem 0 1rem;
+      min-height: 1.2em; }
+    #events { font-family: ui-monospace, Menlo, Consolas, monospace;
+      font-size: 0.8rem; white-space: pre-wrap; word-break: break-word;
+      background: #080d1c; border: 1px solid #1d2a4a; border-radius: 8px;
+      padding: 1rem; height: calc(100vh - 170px); overflow: auto; }
+    .ev { padding: 0.3rem 0; border-bottom: 1px solid #121a33; }
+    .ev .name { color: #38bdf8; }
+    label { font-size: 0.8rem; opacity: 0.7; display: block; margin-top: 0.8rem; }
+    input { width: 100%; box-sizing: border-box; padding: 0.4rem;
+      background: #080d1c; color: #cfe3ff; border: 1px solid #27406f;
+      border-radius: 6px; margin-top: 0.2rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>castcheck runner</h1>
+    <p>Discover a Cast target, launch the harness, dispatch control messages,
+       watch results arrive.</p>
+  </header>
+  <main>
+    <section class="panel left">
+      <google-cast-launcher></google-cast-launcher>
+      <div class="status" id="connStatus">Starting the Cast sender SDK&hellip;</div>
+
+      <button id="btnRun" disabled>Run suite</button>
+      <button id="btnStatus" disabled>Request status</button>
+      <button id="btnCancel" disabled>Cancel suite</button>
+      <button id="btnFire" disabled>Dispatch {"type":"fire"}</button>
+      <button id="btnTone" disabled>Play 440 Hz tone (loadMedia)</button>
+
+      <label>Reports endpoint (?ep= override)</label>
+      <input id="ep" placeholder="https://api.xondesk.com/ingest">
+      <label>Tests (comma separated, optional)</label>
+      <input id="tests" placeholder="/castcheck/tests/a.js,/castcheck/tests/b.js">
+    </section>
+
+    <section class="panel">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <strong>Reported events</strong>
+        <span class="status" id="pollStatus"></span>
+      </div>
+      <div id="events">No events yet.</div>
+    </section>
+  </main>
+
+  <script src="https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1"></script>
+  <script>
+  (function () {
+    'use strict';
+
+    var config = { namespace: 'urn:x-cast:castcheck.control',
+      appId: null, endpoint: 'https://api.xondesk.com/ingest' };
+    var params = new URLSearchParams(location.search);
+
+    var el = {
+      conn: document.getElementById('connStatus'),
+      poll: document.getElementById('pollStatus'),
+      events: document.getElementById('events'),
+      ep: document.getElementById('ep'),
+      tests: document.getElementById('tests'),
+      run: document.getElementById('btnRun'),
+      status: document.getElementById('btnStatus'),
+      cancel: document.getElementById('btnCancel'),
+      fire: document.getElementById('btnFire'),
+      tone: document.getElementById('btnTone')
+    };
+
+    // The server that holds /events. Defaults to this page's origin; an
+    // ?ep= override lets the runner read from a self-hosted LAN server.
+    function endpointBase() {
+      var ep = el.ep.value.trim() || params.get('ep') || '';
+      if (ep) { return ep.replace(/\/ingest\/?$/, ''); }
+      return location.origin;
+    }
+
+    function setButtons(connected) {
+      el.run.disabled = !connected;
+      el.status.disabled = !connected;
+      el.cancel.disabled = !connected;
+      el.fire.disabled = !connected;
+      el.tone.disabled = !connected;
+    }
+
+    // ---- Load config.json for the appId and default endpoint --------------
+    fetch('/castcheck/config.json', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (cfg) {
+        config.appId = cfg.appId;
+        config.namespace = cfg.namespace || config.namespace;
+        config.endpoint = cfg.endpoint || config.endpoint;
+        config.tone = cfg.tone || '/castcheck/media/tone440.wav';
+        el.ep.placeholder = config.endpoint;
+      })
+      .catch(function () {});
+
+    // ---- Cast sender setup ------------------------------------------------
+    window['__onGCastApiAvailable'] = function (available) {
+      if (!available) {
+        el.conn.textContent = 'Cast sender SDK did not load.';
+        return;
+      }
+      var ctx = cast.framework.CastContext.getInstance();
+      ctx.setOptions({
+        receiverApplicationId: config.appId || 'CC1AD845', // default media app if unset
+        autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
+      });
+      ctx.addEventListener(
+        cast.framework.CastContextEventType.SESSION_STATE_CHANGED,
+        function (e) {
+          var s = e.sessionState;
+          var connected = (s === cast.framework.SessionState.SESSION_STARTED ||
+            s === cast.framework.SessionState.SESSION_RESUMED);
+          el.conn.textContent = connected ?
+            'Connected to a Cast target.' : 'Not connected.';
+          setButtons(connected);
+        });
+      el.conn.textContent = 'Ready. Click the Cast button to connect.';
+    };
+
+    function session() {
+      return cast.framework.CastContext.getInstance().getCurrentSession();
+    }
+
+    function send(type, args) {
+      var s = session();
+      if (!s) { el.conn.textContent = 'Connect to a target first.'; return; }
+      s.sendMessage(config.namespace, { type: type, args: args || [] });
+    }
+
+    el.run.addEventListener('click', function () { send('runSuite'); });
+    el.status.addEventListener('click', function () { send('status'); });
+    el.cancel.addEventListener('click', function () { send('cancel'); });
+    el.fire.addEventListener('click', function () { send('fire'); });
+
+    el.tone.addEventListener('click', function () {
+      var s = session();
+      if (!s) { return; }
+      var origin = endpointBase();
+      var url = (origin && origin !== location.origin ? origin : location.origin)
+        + (config.tone || '/castcheck/media/tone440.wav');
+      var info = new chrome.cast.media.MediaInfo(url, 'audio/wav');
+      var req = new chrome.cast.media.LoadRequest(info);
+      s.loadMedia(req).then(function () {
+        el.conn.textContent = 'Playing 440 Hz tone on the target.';
+      }, function (err) {
+        el.conn.textContent = 'loadMedia failed: ' + JSON.stringify(err);
+      });
+    });
+
+    // ---- Poll /events and render ------------------------------------------
+    var lastRender = '';
+    function poll() {
+      var url = endpointBase() + '/events?last=50';
+      fetch(url, { cache: 'no-store' }).then(function (r) { return r.json(); })
+        .then(function (rows) {
+          el.poll.textContent = rows.length + ' events';
+          var html = rows.map(function (e) {
+            var when = new Date(e.t || e.rt).toLocaleTimeString();
+            return '<div class="ev"><span class="name">' + escapeHtml(e.name) +
+              '</span> <span style="opacity:.5">' + when + '</span><br>' +
+              escapeHtml(JSON.stringify(e.payload)) + '</div>';
+          }).join('');
+          if (html !== lastRender) {
+            el.events.innerHTML = html || 'No events yet.';
+            lastRender = html;
+          }
+        })
+        .catch(function () { el.poll.textContent = 'events endpoint unreachable'; });
+    }
+    function escapeHtml(s) {
+      return String(s).replace(/[&<>"]/g, function (c) {
+        return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
+      });
+    }
+    setInterval(poll, 1500);
+    poll();
+  })();
+  </script>
+</body>
+</html>

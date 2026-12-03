@@ -1,0 +1,10 @@
+{
+  "appId": "759D689A",
+  "namespace": "urn:x-cast:castcheck.control",
+  "endpoint": "https://api.xondesk.com/ingest",
+  "tone": "/castcheck/media/tone440.wav",
+  "tests": [
+    "/castcheck/tests/dynamic-newfunction.js",
+    "/castcheck/tests/canvas-readback.js"
+  ]
+}
