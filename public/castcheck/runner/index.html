@@ -109,27 +109,26 @@
       el.epBtn.disabled = !connected;
     }
 
-    // ---- Load config.json for the appId and default endpoint --------------
-    fetch('/castcheck/config.json', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (cfg) {
-        config.appId = cfg.appId;
-        config.namespace = cfg.namespace || config.namespace;
-        config.endpoint = cfg.endpoint || config.endpoint;
-        config.tone = cfg.tone || '/castcheck/media/tone440.wav';
-        el.ep.placeholder = config.endpoint;
-      })
-      .catch(function () {});
+    // ---- Cast init -------------------------------------------------------
+    // The Cast SDK and the config fetch are both async. We must not initialize
+    // the Cast context until the config appId is known, or the launcher falls
+    // back to the Default Media Receiver, which plays media but never runs the
+    // castcheck receiver. So we wait for both, then initialize once.
+    var castReady = false;
+    var configLoaded = false;
+    var castInited = false;
 
-    // ---- Cast sender setup ------------------------------------------------
-    window['__onGCastApiAvailable'] = function (available) {
-      if (!available) {
-        el.conn.textContent = 'Cast sender SDK did not load.';
+    function initCast() {
+      if (castInited || !castReady || !configLoaded) { return; }
+      if (!config.appId) {
+        el.conn.textContent =
+          'config.json has no appId; cannot launch the castcheck receiver.';
         return;
       }
+      castInited = true;
       var ctx = cast.framework.CastContext.getInstance();
       ctx.setOptions({
-        receiverApplicationId: config.appId || 'CC1AD845', // default media app if unset
+        receiverApplicationId: config.appId,
         autoJoinPolicy: chrome.cast.AutoJoinPolicy.ORIGIN_SCOPED
       });
       ctx.addEventListener(
@@ -142,7 +141,32 @@
             'Connected to a Cast target.' : 'Not connected.';
           setButtons(connected);
         });
-      el.conn.textContent = 'Ready. Click the Cast button to connect.';
+      el.conn.textContent = 'Ready (app ' + config.appId +
+        '). Click the Cast button to connect.';
+    }
+
+    // ---- Load config.json for the appId and default endpoint --------------
+    fetch('/castcheck/config.json', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (cfg) {
+        config.appId = cfg.appId;
+        config.namespace = cfg.namespace || config.namespace;
+        config.endpoint = cfg.endpoint || config.endpoint;
+        config.tone = cfg.tone || '/castcheck/media/tone440.wav';
+        el.ep.placeholder = config.endpoint;
+      })
+      .catch(function () {})
+      .then(function () { configLoaded = true; initCast(); });
+
+    // ---- Cast sender setup ------------------------------------------------
+    window['__onGCastApiAvailable'] = function (available) {
+      if (!available) {
+        el.conn.textContent = 'Cast sender SDK did not load.';
+        return;
+      }
+      castReady = true;
+      el.conn.textContent = 'Loading config…';
+      initCast();
     };
 
     function session() {
