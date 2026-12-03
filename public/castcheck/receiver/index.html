@@ -236,6 +236,18 @@
         // A simple, always-present dispatch target.
         report('fire', { payload: (payload === undefined ? null : payload),
           t: Date.now() });
+      },
+      setEndpoint: function (url) {
+        // Override the reports endpoint at runtime. An app launched by appId
+        // loads the fixed receiver URL, so it cannot use ?ep=. This control
+        // command gives the runner the same override over the control channel.
+        // An https URL is required to avoid mixed-content blocking.
+        if (typeof url === 'string' && url.indexOf('https://') === 0) {
+          ENDPOINT = url;
+          report('endpoint:set', { endpoint: url });
+        } else {
+          report('error', { where: 'setEndpoint', error: 'need https url' });
+        }
       }
     };
 

@@ -52,6 +52,7 @@
       <button id="btnCancel" disabled>Cancel suite</button>
       <button id="btnFire" disabled>Dispatch {"type":"fire"}</button>
       <button id="btnTone" disabled>Play 440 Hz tone (loadMedia)</button>
+      <button id="btnEp" disabled>Set device reports endpoint</button>
 
       <label>Reports endpoint (?ep= override)</label>
       <input id="ep" placeholder="https://api.xondesk.com/ingest">
@@ -87,7 +88,8 @@
       status: document.getElementById('btnStatus'),
       cancel: document.getElementById('btnCancel'),
       fire: document.getElementById('btnFire'),
-      tone: document.getElementById('btnTone')
+      tone: document.getElementById('btnTone'),
+      epBtn: document.getElementById('btnEp')
     };
 
     // The server that holds /events. Defaults to this page's origin; an
@@ -104,6 +106,7 @@
       el.cancel.disabled = !connected;
       el.fire.disabled = !connected;
       el.tone.disabled = !connected;
+      el.epBtn.disabled = !connected;
     }
 
     // ---- Load config.json for the appId and default endpoint --------------
@@ -156,6 +159,16 @@
     el.status.addEventListener('click', function () { send('status'); });
     el.cancel.addEventListener('click', function () { send('cancel'); });
     el.fire.addEventListener('click', function () { send('fire'); });
+
+    el.epBtn.addEventListener('click', function () {
+      var base = endpointBase();
+      if (!base || base === location.origin) {
+        el.conn.textContent = 'Enter a reports endpoint URL first.';
+        return;
+      }
+      send('setEndpoint', [base + '/ingest']);
+      el.conn.textContent = 'Sent endpoint to device: ' + base + '/ingest';
+    });
 
     el.tone.addEventListener('click', function () {
       var s = session();

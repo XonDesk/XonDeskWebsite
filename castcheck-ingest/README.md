@@ -52,7 +52,11 @@ The harness host on the device. Boot order:
 3. It starts the Cast receiver context.
 
 The runner sends `{"type":"<command>","args":[...]}`. Each command dispatches to
-a named entry on `window.exports`: `runSuite`, `cancel`, `status`, `fire`.
+a named entry on `window.exports`: `runSuite`, `cancel`, `status`, `fire`,
+`setEndpoint`. `setEndpoint` overrides the reports endpoint at runtime. An app
+launched by `appId` loads the fixed receiver URL and cannot use `?ep=`, so this
+command gives the runner the same override over the control channel. The URL
+must be `https` to avoid mixed-content blocking.
 
 ### Suite lifecycle
 
