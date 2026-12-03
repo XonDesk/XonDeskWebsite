@@ -40,9 +40,11 @@ function wav(samples) {
   return Buffer.concat([header, data]);
 }
 
-// 1 second of 440 Hz sine at moderate amplitude.
-const tone = new Array(RATE);
-for (let i = 0; i < RATE; i++) {
+// 20 seconds of 440 Hz sine at moderate amplitude. A long tone gives a camera
+// or microphone time to confirm audio output on the device.
+const TONE_SECONDS = 20;
+const tone = new Array(RATE * TONE_SECONDS);
+for (let i = 0; i < tone.length; i++) {
   tone[i] = 0.3 * Math.sin((2 * Math.PI * 440 * i) / RATE);
 }
 writeFileSync(join(outDir, 'tone440.wav'), wav(tone));
