@@ -5,6 +5,7 @@
   "tone": "/castcheck/media/tone440.wav",
   "tests": [
     "/castcheck/tests/dynamic-newfunction.js",
-    "/castcheck/tests/canvas-readback.js"
+    "/castcheck/tests/canvas-readback.js",
+    "/castcheck/tests/ladder-probe.js"
   ]
 }
