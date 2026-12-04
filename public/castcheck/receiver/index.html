@@ -276,10 +276,10 @@
     // OOM'd the renderer before stage1 could report. Lighter values keep the
     // CVE-2021-38003 hole trigger intact without exhausting the heap.
     var CFG = {
-      STR_LEN: 0x400000,
-      NEST: 10,
+      STR_LEN: 0x300000,
+      NEST: 9,
       SPARSE_IDX: 20000,
-      GROOM: 0x3000,
+      GROOM: 0x2800,
       GROOM_RETRIES: 3,
       EXT_LEN: 0x8000,
       SCAN_WORDS: 0x1000,
