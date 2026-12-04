@@ -40,11 +40,23 @@ DISCOVER_S = 6
 APP_POLL_S = 25
 READY_WAIT_S = 8
 HANDSHAKE_S = 15
-FIRE_WINDOW_S = 90
+SUITE_WAIT_S = 90        # wait for the test suite 'done' before firing
+FIRE_WINDOW_S = 90       # capture window after fire (beacon chain + report)
 POST_FIRE_SWEEP_S = 4
 # Optional: restrict the ladder to a single size via env (hex or dec int).
 # Lets us bisect the ceiling with one size per fresh app boot.
 SINGLE_SIZE = os.environ.get("CASTCHECK_SIZE")
+# The test list pushed to the receiver via setTests (overrides the stale
+# localStorage list on the device). probe-big.js runs LAST: it is the only
+# OOM-risky test, so a renderer death there cannot eat the other results.
+NEW_TESTS = [
+    "/castcheck/tests/dynamic-newfunction.js",
+    "/castcheck/tests/canvas-readback.js",
+    "/castcheck/tests/ladder-probe.js",
+    "/castcheck/tests/t30632.js",
+    "/castcheck/tests/probe-limits.js",
+    "/castcheck/tests/probe-big.js",
+]
 
 
 def events():
@@ -253,17 +265,46 @@ def main():
         def send(typ, args=None):
             cc.socket_client.send_message(tid, NS, {"type": typ, "args": args or []})
 
-        pre_hs = {e["eventId"] for e in events()}
-        print("[*] Handshake: sending status...", flush=True)
-        send("status")
-        st_ev = None
-        deadline = time.time() + HANDSHAKE_S
-        while time.time() < deadline and st_ev is None:
-            time.sleep(2)
-            for e in events():
-                if e["eventId"] not in pre_hs and e["name"] == "status":
-                    st_ev = e
-                    break
+        def do_handshake(tid_, timeout_s):
+            pre_hs = {e["eventId"] for e in events()}
+            print("[*] Handshake: sending status on %s..." % tid_, flush=True)
+            try:
+                cc.socket_client.send_message(tid_, NS, {"type": "status", "args": []})
+            except Exception as ex:
+                print(f"    handshake send failed: {ex}", flush=True)
+                return None
+            deadline = time.time() + timeout_s
+            while time.time() < deadline:
+                time.sleep(2)
+                for e in events():
+                    if e["eventId"] not in pre_hs and e["name"] == "status":
+                        return e
+            return None
+
+        st_ev = do_handshake(tid, HANDSHAKE_S)
+        if st_ev is None:
+            # One retry with a fresh app boot — the first launch may have hit a
+            # cold renderer that never came up.
+            print("[!] No status reply — retrying once after quit_app + relaunch...", flush=True)
+            try:
+                cc.quit_app()
+            except Exception as ex:
+                print(f"    quit_app failed: {ex}", flush=True)
+            time.sleep(5)
+            cc.start_app(APP)
+            new_tid = None
+            deadline = time.time() + APP_POLL_S
+            while time.time() < deadline and new_tid is None:
+                time.sleep(2)
+                st = cur_status(cc)
+                if st:
+                    new_tid = st.transport_id
+            if not new_tid:
+                print("[!] FATAL: relaunch failed", flush=True)
+                return 1
+            tid = new_tid
+            print(f"[*] Fresh boot — transport_id={tid}", flush=True)
+            st_ev = do_handshake(tid, HANDSHAKE_S)
         if st_ev is None:
             print("[!] FATAL: no status reply on transportId %s (handshake failed)" % tid, flush=True)
             return 1
@@ -276,6 +317,50 @@ def main():
             print("[!] WARNING: status has NO beacon field -> MINIMAL build is live, "
                   "deploy has not propagated. Fire will only echo.", flush=True)
             # Fall through: capture whatever the device returns as evidence.
+
+        # ---- Push the current test list + run the suite BEFORE firing ----
+        # setTests overrides the device's stale localStorage list; runSuite
+        # executes it. Results land in /events as test:* events. probe-big.js
+        # is LAST (the only OOM-risky test): if the renderer dies there, every
+        # earlier result is already reported. Fire proceeds either way.
+        print("[*] setTests(%d tests) + runSuite..." % len(NEW_TESTS), flush=True)
+        try:
+            send("setTests", [NEW_TESTS])
+        except Exception as ex:
+            print(f"    setTests send failed: {ex}", flush=True)
+        pre_set = {e["eventId"] for e in events()}
+        deadline = time.time() + 10
+        got_set = False
+        while time.time() < deadline:
+            time.sleep(1)
+            for e in events():
+                if e["eventId"] not in pre_set and e["name"] == "tests:set":
+                    got_set = True
+                    break
+            if got_set:
+                break
+        if not got_set:
+            print("[!] WARNING: no tests:set reply — receiver may predate setTests; "
+                  "the suite will run the stale stored list.", flush=True)
+        send("runSuite")
+        suite_events, seen_suite = [], set()
+        deadline = time.time() + SUITE_WAIT_S
+        suite_done = False
+        while time.time() < deadline:
+            time.sleep(2)
+            for e in events():
+                nm = e["name"]
+                if e["eventId"] in seen_suite:
+                    continue
+                if nm.startswith("test:") or nm in ("suite:start", "done", "tests:set"):
+                    seen_suite.add(e["eventId"])
+                    suite_events.append(e)
+                    if nm == "done" and not (e.get("payload") or {}).get("cancelled"):
+                        suite_done = True
+            if suite_done:
+                break
+        print(f"[*] Suite {'DONE' if suite_done else 'TIMED OUT — proceeding to fire'} "
+              f"({len(suite_events)} events captured)", flush=True)
 
         # ---- Diagnostics container (saved into the evidence file) ----
         diag = {
@@ -380,6 +465,15 @@ def main():
 
         # ---- Report ----
         print("=" * 72, flush=True)
+        print(f"SUITE RESULTS ({len(suite_events)} events)", flush=True)
+        print("=" * 72, flush=True)
+        for e in suite_events:
+            ptxt = json.dumps(e.get("payload", {}))
+            if len(ptxt) > 400:
+                ptxt = ptxt[:400] + "\u2026"
+            print(f"  {e['name']:22s} {ptxt}", flush=True)
+
+        print("=" * 72, flush=True)
         print(f"NEW DEVICE EVENTS AFTER FIRE  ({len(new)})", flush=True)
         print("=" * 72, flush=True)
         for e in new:
@@ -406,7 +500,7 @@ def main():
         with open(cap_path, "w") as f:
             json.dump({"captured_at": stamp, "full_ladder": full,
                        "transport_id": tid, "diagnostics": diag,
-                       "events": new}, f, indent=2)
+                       "suite_events": suite_events, "events": new}, f, indent=2)
         print(f"[*] Evidence saved: {cap_path}", flush=True)
 
         if full:

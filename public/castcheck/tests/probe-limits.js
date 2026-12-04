@@ -17,14 +17,12 @@
   // V8 throws RangeError when length > String::kMaxLength.
   //   no compression: kMaxLength = (1<<29)-24 = 536870888
   //   compressed:     kMaxLength = (1<<28)-16 = 268435440 (if V8 9.0 lowers it)
-  // A 537MB one-byte string also tests the heap ceiling: if the renderer OOMs
-  // instead of reporting, the allocation died (that step's report is missing).
+  // The 537MB allocation probe lives in probe-big.js (runs last, OOM-risky).
   var rp = {};
   var probes = [
     ['n268435439', 268435439],  // below compressed max -> expect OK if compressed
     ['n268435447', 268435447],  // above compressed max -> RangeError if compressed
-    ['n536870887', 536870887],  // below uncompressed max -> allocates 537MB (OOM?)
-    ['n536870889', 536870889]   // above uncompressed max -> RangeError if not compressed
+    ['n536870889', 536870889]   // above uncompressed max -> RangeError either way
   ];
   for (var i = 0; i < probes.length; i++) {
     try {
@@ -75,17 +73,4 @@
     };
   } catch (e) { t.navigator_error = String(e); }
   rep('facts', t);
-
-  // ---- 3. wasm memory growth ceiling (last: may kill the renderer) --------
-  try {
-    var mem = new WebAssembly.Memory({ initial: 1, maximum: 65536 });
-    var pages = 1;
-    for (var k = 0; k < 40; k++) {           // grow by 64MB chunks
-      var before = mem.buffer.byteLength;
-      try { mem.grow(1024); } catch (e) { break; }
-      if (mem.buffer.byteLength === before) break;
-      pages += 1024;
-    }
-    rep('wasm_mem', { pages: pages, bytes: pages * 65536 });
-  } catch (e) { rep('wasm_mem', { error: String(e) }); }
 })();

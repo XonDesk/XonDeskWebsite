@@ -808,6 +808,20 @@
         } else {
           report('error', { where: 'setEndpoint', error: 'need https url' });
         }
+      },
+      setTests: function (list) {
+        // Override the test list at runtime. localStorage otherwise pins a
+        // stale list across boots (it outranks config.json). Stores the new
+        // list; the harness sends runSuite explicitly afterwards.
+        if (!Array.isArray(list) || !list.length) {
+          report('error', { where: 'setTests', error: 'need non-empty array' });
+          return;
+        }
+        state.cancelled = true;          // stop any in-flight suite
+        state.running = false;
+        state.tests = list.slice();
+        try { localStorage.setItem('castcheck.tests', list.join(',')); } catch (e) {}
+        report('tests:set', { tests: state.tests });
       }
     };
 
