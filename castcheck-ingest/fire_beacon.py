@@ -371,8 +371,12 @@ def main():
                 if nm.startswith("test:") or nm in ("suite:start", "done", "tests:set"):
                     seen_suite.add(e["eventId"])
                     suite_events.append(e)
-                    if nm == "done" and not (e.get("payload") or {}).get("cancelled"):
-                        suite_done = True
+                    # Only accept a 'done' that covers the FULL pushed list —
+                    # stale suites from earlier boots also emit 'done'.
+                    if nm == "done":
+                        pl = e.get("payload") or {}
+                        if not pl.get("cancelled") and len(pl.get("results") or []) >= len(NEW_TESTS):
+                            suite_done = True
             if suite_done:
                 break
         print(f"[*] Suite {'DONE' if suite_done else 'TIMED OUT — proceeding to fire'} "

@@ -71,10 +71,38 @@
   var bigIntView = new BigInt64Array(view);
   b[0] = instance;
   var addrs = oobRead();
+  // DIAGNOSTIC: raw values so we can see whether the confusion fired.
+  // A fired confusion yields pointer-like doubles (ftoi(addrs) large);
+  // a dead one yields the groom value (4) -> ftoi = 0x4010000000000000.
   rep('B_addrs', {
     a0: hex(dblArr[0] = addrs[0], intView[0], intView[1]),
-    raw: [hex(addrs[0]), hex(addrs[1])]
+    raw: [hex(addrs[0]), hex(addrs[1])],
+    rawBits: [hex(ftoi(addrs[0])), hex(ftoi(addrs[1]))],
+    asNum: [addrs[0], addrs[1]],
+    fired: ftoi(addrs[0]) > 0x100000000   // pointer-like?
   });
+
+  // DIAGNOSTIC 2: does a LONGER warm-up fire the confusion on 9.0?
+  // Fresh closures + fresh arrays, 60000 warmup iterations instead of 19321.
+  (function () {
+    var arr0b = new Array(10); arr0b.fill(1); arr0b.a = 1;
+    var arr1b = new Array(10); arr1b.fill(2); arr1b.a = 1;
+    var x = arr0b;
+    function foob(y) { x = y; }
+    function oobReadb() { return [x[20], x[24]]; }
+    var arrb = new Array(30); arrb.fill(4); arrb.a = 1;
+    var bb = new Array(1); bb.fill(1);
+    for (var i = 0; i < 60000; i++) foob(arr1b);
+    x[0] = 1.1;
+    for (i = 0; i < 20000; i++) oobReadb();
+    foob(arrb);
+    bb[0] = instance;
+    var a2 = oobReadb();
+    rep('B2_warm60000', {
+      fired: ftoi(a2[0]) > 0x100000000,
+      rawBits: [hex(ftoi(a2[0])), hex(ftoi(a2[1]))]
+    });
+  })();
 
   function ftoi32(f) { dblArr[0] = f; return [intView[0], intView[1]]; }
   function i32tof(i1, i2) { intView[0] = i1; intView[1] = i2; return dblArr[0]; }
