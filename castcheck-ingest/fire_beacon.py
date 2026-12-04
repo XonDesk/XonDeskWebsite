@@ -57,6 +57,7 @@ NEW_TESTS = [
     "/castcheck/tests/t30632groom.js",
     "/castcheck/tests/t30551.js?v=2",
     "/castcheck/tests/t30551probe.js?v=1",
+    "/castcheck/tests/t30551probe2.js?v=1",
     "/castcheck/tests/probe-limits.js",
     "/castcheck/tests/probe-big.js",
 ]
