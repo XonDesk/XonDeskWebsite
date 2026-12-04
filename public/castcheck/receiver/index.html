@@ -391,7 +391,23 @@
         // Report the exact hex size — at this fine granularity the decimal
         // MB values collide (3.125/3.156/3.1875/3.219 all round to '3.1').
         var tag = 'size0x' + size.toString(16) + '/NEST' + NEST;
-        var r = triggerAt(size, NEST);
+        var r;
+        try {
+          r = triggerAt(size, NEST);
+        } catch (oom) {
+          // A thrown (catchable) OOM: report it, then fall back to a size
+          // proven to survive on this renderer so the ladder can continue
+          // past the ceiling instead of dying here.
+          beaconReport('stage1:oom', false,
+            'OOM @' + tag + ': ' + String(oom).slice(0, 200));
+          try {
+            r = triggerAt(0x310000, NEST);
+          } catch (oom2) {
+            beaconReport('stage1:oom', false,
+              'fallback OOM too: ' + String(oom2).slice(0, 200));
+            throw oom;
+          }
+        }
         if (r.triggered) {
           var hole = r.hole;
           var diag = 'typeof=' + (typeof hole) +
