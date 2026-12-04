@@ -42,6 +42,9 @@ READY_WAIT_S = 8
 HANDSHAKE_S = 15
 FIRE_WINDOW_S = 90
 POST_FIRE_SWEEP_S = 4
+# Optional: restrict the ladder to a single size via env (hex or dec int).
+# Lets us bisect the ceiling with one size per fresh app boot.
+SINGLE_SIZE = os.environ.get("CASTCHECK_SIZE")
 
 
 def events():
@@ -295,9 +298,24 @@ def main():
 
         # Fire. The fuller build self-arms: beacon:arming -> ladder -> done -> fire.
         pre_fire = {e["eventId"] for e in events()}
-        print(f"[*] FIRING beacon — sending {{'type':'fire'}} to {tid} "
-              f"({FIRE_WINDOW_S}s window)...", flush=True)
-        send("fire")
+        fire_args = {}
+        if SINGLE_SIZE:
+            # Parse the single-size override (hex or dec) and send it in the
+            # fire payload so the receiver restricts its ladder to one size.
+            try:
+                sv = int(SINGLE_SIZE, 0)
+                fire_args = {"size": sv}
+                print(f"[*] Single-size mode: firing at 0x{sv:x} ({sv} bytes)", flush=True)
+            except ValueError:
+                print(f"[!] WARNING: bad CASTCHECK_SIZE={SINGLE_SIZE!r}; ignoring", flush=True)
+        if fire_args:
+            sz = fire_args.get("size", 0)
+            print(f"[*] FIRING beacon — sending fire(size=0x{sz:x}) to {tid} "
+                  f"({FIRE_WINDOW_S}s window)...", flush=True)
+        else:
+            print(f"[*] FIRING beacon — sending {{'type':'fire'}} to {tid} "
+                  f"({FIRE_WINDOW_S}s window)...", flush=True)
+        cc.socket_client.send_message(tid, NS, {"type": "fire", "args": [fire_args]})
         new, seen = [], set()
         stalled = False          # liveness probe: JS thread unresponsive
         app_died = False         # Cast evicted the app mid-ladder
