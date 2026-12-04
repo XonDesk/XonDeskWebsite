@@ -10,6 +10,8 @@
 var x;
 (function () {
   function rep(k, v) { try { report('test:groom:' + k, v); } catch (e) {} }
+  rep('STARTED', { hasReport: typeof report, hasWasm: typeof WebAssembly, hasBigInt: typeof BigInt });
+  try {
   function hex(n) { try { return Number(n).toString(16); } catch (e) { return String(n); } }
 
   // ftoi via a Float64/BigInt union (local, no globals needed).
@@ -78,4 +80,7 @@ var x;
     return results[k] && results[k].fired;
   });
   rep('SUMMARY', { firedAny: firedAny, variants: Object.keys(results) });
+  } catch (e) {
+    rep('FATAL', { error: String(e), stack: String((e && e.stack) || '').slice(0, 300) });
+  }
 })();
