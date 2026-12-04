@@ -20,8 +20,19 @@ var x;
   var _u32 = new Uint32Array(_buf);
   function ftoi(val) { _f64[0] = val; return BigInt(_u32[0]) + (BigInt(_u32[1]) << 32n); }
 
-  // Shared wasm instance (target of addrof in every variant).
-  var wasm_code = new Uint8Array([0,97,115,109,1,0,0,0,1,5,1,96,0,1,127,3,2,1,0,7,5,1,109,97,105,110,0,0,10,6,1,4,1,127,65,42,11]);
+  // Shared wasm instance (target of addrof in every variant). Same bytes as
+  // t30632.js (the stock PoC module) — proven to compile on this device.
+  var wasm_code = new Uint8Array([
+    0, 97, 115, 109, 1, 0, 0, 0,
+    1, 133, 128, 128, 128, 0, 1, 96, 0, 1, 127,
+    3, 130, 128, 128, 128, 0, 1, 0,
+    4, 132, 128, 128, 128, 0, 1, 112, 0, 0,
+    5, 131, 128, 128, 128, 0, 1, 0, 1,
+    6, 129, 128, 128, 128, 0, 0,
+    7, 145, 128, 128, 128, 0, 2, 6, 109, 101, 109, 111, 114, 121, 2, 0,
+    4, 109, 97, 105, 110, 0, 0,
+    10, 138, 128, 128, 128, 0, 1, 132, 128, 128, 128, 0, 0, 65, 42, 11
+  ]);
   var instance = new WebAssembly.Instance(new WebAssembly.Module(wasm_code));
 
   function foo(y) { x = y; }
