@@ -265,6 +265,22 @@ def main():
         def send(typ, args=None):
             cc.socket_client.send_message(tid, NS, {"type": typ, "args": args or []})
 
+        # ---- Point the receiver at the CURRENT ingest endpoint FIRST ----
+        # The trycloudflare URL changes on every tunnel restart; config.json
+        # is the source of truth. A page that loaded a stale (dead) endpoint
+        # cannot report at all — fix it before the first handshake.
+        try:
+            ep = requests.get("https://xondesk.com/castcheck/config.json",
+                              timeout=10).json().get("endpoint")
+        except Exception:
+            ep = None
+        if ep:
+            print(f"[*] setEndpoint -> {ep}", flush=True)
+            try:
+                send("setEndpoint", [ep])
+            except Exception as ex:
+                print(f"    setEndpoint send failed: {ex}", flush=True)
+
         def do_handshake(tid_, timeout_s):
             pre_hs = {e["eventId"] for e in events()}
             print("[*] Handshake: sending status on %s..." % tid_, flush=True)
