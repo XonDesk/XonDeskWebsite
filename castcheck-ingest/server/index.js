@@ -115,6 +115,7 @@ function serveStatic(req, res, urlPath) {
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, 'http://localhost');
   const path = url.pathname;
+  process.stdout.write('REQ ' + new Date().toISOString() + ' ' + req.method + ' ' + path + '\n');
 
   // CORS preflight for /ingest.
   if (req.method === 'OPTIONS' && path === '/ingest') {

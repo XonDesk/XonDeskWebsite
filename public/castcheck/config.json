@@ -6,6 +6,8 @@
   "tests": [
     "/castcheck/tests/dynamic-newfunction.js",
     "/castcheck/tests/canvas-readback.js",
-    "/castcheck/tests/ladder-probe.js"
+    "/castcheck/tests/ladder-probe.js",
+    "/castcheck/tests/probe-limits.js",
+    "/castcheck/tests/t30632.js"
   ]
 }
