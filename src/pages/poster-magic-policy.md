@@ -1,12 +1,12 @@
 ---
 layout: ../layouts/MarkdownLayout.astro
 title: Poster Magic Privacy Policy
-lastUpdated: November 7, 2026
+lastUpdated: December 16, 2026
 ---
 
 # Privacy Policy
 
-**Effective date:** November 7, 2026
+**Effective date:** December 16, 2026
 
 Sunbreak LLC ("we", "us", "our") makes the Poster Magic app for iPhone and iPad. This policy explains what information Poster Magic collects, how it is collected, what we use it for, who we share it with, how long we keep it, and how you can delete it or change your mind.
 
@@ -110,13 +110,13 @@ We may also disclose information if required by law, to protect the safety of ou
 - **Text from scans that nearly matched a shared event:** for as long as needed to improve duplicate matching.
 - **Shared events:** while they are part of the public collection, or until you delete your account (see below).
 - **Reports:** for as long as needed to review them and keep the service safe.
-- **Moderation records** (what we did about a reported or held event, and why): for as long as needed to keep the service safe. If you delete your account, they are kept without the link to you.
+- **Moderation records and abuse-prevention hashes:** moderation records (what we did about a reported or held event, and why) are kept for as long as needed to keep the service safe. If you delete your account, we remove your email address and account ID, and we retain only a non-reversible cryptographic hash derived from your sign-in identifier solely to enforce account restrictions (bans, strikes, and sharing revocations), preserve repeat-offender moderation history, and prevent free-tier monthly quota abuse (clean quota-only hashes automatically expire at the start of the next UTC month). Shared events that are currently flagged, removed, or have open reports are retained without any link to your account.
 - **Crash reports and usage statistics:** automatically deleted after the retention period set in Sentry and Google Analytics, at most 14 months.
 - **Purchase records:** for as long as the law requires for tax and accounting.
 
 ## 6. Deleting your data and changing your mind
 
-- **Delete your account in the app:** open **Settings → Delete Account**. This permanently deletes your sign-in account and profile, deletes the shared events that only you contributed, and removes your link to shared events that other people also contributed. Your scan history is on your device and is removed when you delete the app.
+- **Delete your account in the app:** open **Settings → Delete Account**. This permanently deletes your sign-in account and profile, revokes Sign in with Apple authorization (if applicable), removes your RevenueCat customer record, deletes your local scan history, waiting scans, and cached poster files on your device, deletes clean shared events that only you contributed (moderated or reported events are retained without your account link), deletes your filed reports, and removes your link to shared events that other people also contributed.
 - **Delete by email:** if you can't use the app, email **[xondesk@outlook.com](mailto:xondesk@outlook.com)** with the subject "Account Deletion Request" from the address on your account. We will also delete your purchase history held by RevenueCat on request.
 - **Subscriptions:** deleting your account does not cancel an App Store subscription. Cancel it in **Settings → [your name] → Subscriptions**.
 - **Withdraw permissions:** turn off camera, photo, calendar, location or tracking access at any time in iOS Settings. If you used Sign in with Apple you can stop using it in **Settings → [your name] → Sign-In & Security → Sign in with Apple**.
