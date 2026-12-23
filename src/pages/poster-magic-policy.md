@@ -1,7 +1,7 @@
 ---
 layout: ../layouts/MarkdownLayout.astro
 title: Poster Magic Privacy Policy
-lastUpdated: December 16, 2026
+lastUpdated: December 22, 2026
 ---
 
 # Privacy Policy
