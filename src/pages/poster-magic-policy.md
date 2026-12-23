@@ -6,9 +6,9 @@ lastUpdated: December 16, 2026
 
 # Privacy Policy
 
-**Effective date:** December 16, 2026
+**Effective date:** December 22, 2026
 
-Sunbreak LLC ("we", "us", "our") makes the Poster Magic app for iPhone and iPad. This policy explains what information Poster Magic collects, how it is collected, what we use it for, who we share it with, how long we keep it, and how you can delete it or change your mind.
+Sunbreak LLC ("we", "us", "our") makes the Poster Magic app for iPhone. This policy explains what information Poster Magic collects, how it is collected, what we use it for, who we share it with, how long we keep it, and how you can delete it or change your mind.
 
 If you have any question about it, email **[xondesk@outlook.com](mailto:xondesk@outlook.com)**.
 
@@ -56,7 +56,7 @@ If you report an event, we record the event, your reason and your account ID so 
 Subscriptions and scan packs are sold by Apple. **We never receive your payment card details.** We use **RevenueCat** to manage purchases. RevenueCat receives your account ID and the purchase records Apple provides (product, date, renewal and expiry) so it can tell the app which features you have paid for. We keep your current subscription status on your profile.
 
 ### Advertising
-Free accounts see ads served by **Google AdMob**. The app asks AdMob for **non-personalized ads only**, meaning ads are not chosen based on a profile of your interests. iOS asks for your permission before the app may use your device's advertising identifier; you can say no, and you can change your answer at any time in **Settings → Privacy & Security → Tracking**. To deliver and measure ads and prevent fraud, AdMob may still receive device information, your IP address (and an approximate location derived from it) and how you interact with ads. If you watch a rewarded ad for a bonus scan, AdMob tells our server your account ID so we can credit the reward.
+Free accounts see ads served by **Google AdMob**. The app asks AdMob for **non-personalized ads only**, meaning ads are not chosen based on a profile of your interests. The app does not request access to your device's advertising identifier and does not track you across other companies' apps or websites. To deliver and measure ads and prevent fraud, AdMob may still receive device information, your IP address (and an approximate location derived from it) and how you interact with ads. If you watch a rewarded ad for a bonus scan, AdMob tells our server your account ID so we can credit the reward.
 
 ### Diagnostics and usage
 - **Crash and error reports (Sentry).** When the app crashes or hits an error, it sends a report containing technical details (device model, iOS version, app version, what the app was doing) along with your account ID and email address, so we can find and fix the problem for you. Screenshots are never attached.
@@ -119,7 +119,7 @@ We may also disclose information if required by law, to protect the safety of ou
 - **Delete your account in the app:** open **Settings → Delete Account**. This permanently deletes your sign-in account and profile, revokes Sign in with Apple authorization (if applicable), removes your RevenueCat customer record, deletes your local scan history, waiting scans, and cached poster files on your device, deletes clean shared events that only you contributed (moderated or reported events are retained without your account link), deletes your filed reports, and removes your link to shared events that other people also contributed.
 - **Delete by email:** if you can't use the app, email **[xondesk@outlook.com](mailto:xondesk@outlook.com)** with the subject "Account Deletion Request" from the address on your account. We will also delete your purchase history held by RevenueCat on request.
 - **Subscriptions:** deleting your account does not cancel an App Store subscription. Cancel it in **Settings → [your name] → Subscriptions**.
-- **Withdraw permissions:** turn off camera, photo, calendar, location or tracking access at any time in iOS Settings. If you used Sign in with Apple you can stop using it in **Settings → [your name] → Sign-In & Security → Sign in with Apple**.
+- **Withdraw permissions:** turn off camera, photo, calendar or location access at any time in iOS Settings. If you used Sign in with Apple you can stop using it in **Settings → [your name] → Sign-In & Security → Sign in with Apple**.
 
 ## 7. Your privacy rights
 
@@ -133,7 +133,7 @@ Depending on where you live (for example the European Economic Area, the United 
 
 Email **[xondesk@outlook.com](mailto:xondesk@outlook.com)** to make a request. We will respond within the time the law requires, usually 30 days. You may also complain to your local data protection authority.
 
-**Legal bases (EEA and UK users).** We process your information to provide the service you signed up for (contract); to keep the service secure, fix bugs and improve it (our legitimate interests); where you have given permission, such as for device access or tracking (consent); and to meet legal obligations.
+**Legal bases (EEA and UK users).** We process your information to provide the service you signed up for (contract); to keep the service secure, fix bugs and improve it (our legitimate interests); where you have given permission, such as for device access (consent); and to meet legal obligations.
 
 ## 8. Security
 
